@@ -293,7 +293,8 @@ def call_ai_engine(
                     resp = client.models.generate_content(model=m, contents=contents)
                     if resp.text and resp.text.strip():
                         return resp.text.strip()
-                except Exception:
+                except Exception as e:
+                    print(f"[Copilot:Gemini] {m} failed: {type(e).__name__}: {str(e)[:300]}", flush=True)
                     continue
         except Exception as e:
             print(f"[Copilot:Gemini] Warning: {e}")

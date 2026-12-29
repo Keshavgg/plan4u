@@ -181,6 +181,8 @@ Return ONLY a valid JSON object with keys:
             if raw_ai.startswith("json"):
                 raw_ai = raw_ai[4:].strip()
         parsed = json.loads(raw_ai.strip())
+        if not parsed:
+            raise ValueError("AI extraction unavailable")  # use the keyword checks below
         origin = parsed.get("origin") or origin
         destination = parsed.get("destination") or destination
         duration_days = int(parsed.get("duration_days") or duration_days)
