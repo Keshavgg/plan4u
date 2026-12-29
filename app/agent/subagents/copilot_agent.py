@@ -160,7 +160,7 @@ def quick_llm(prompt: str) -> Optional[str]:
                 thinking_config=types.ThinkingConfig(thinking_budget=0),  # classification does not need reasoning
                 max_output_tokens=600,
             )
-            for model in ("gemini-3.5-flash-lite", "gemini-3.5-flash"):
+            for model in ("gemini-3.5-flash-lite", "gemini-3.8-flash"):
                 try:
                     try:
                         resp = client.models.generate_content(model=model, contents=prompt, config=fast)
@@ -277,7 +277,7 @@ def call_ai_engine(
         try:
             from google import genai
             client = _gemini_client()
-            models = ["gemini-3.5-flash", "gemini-3.5-flash-lite"]
+            models = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
 
             hist_str = ""
             if conversation_history:
