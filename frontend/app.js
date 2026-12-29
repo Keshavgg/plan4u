@@ -4,7 +4,11 @@
  */
 
 const API_HOST = (typeof window !== "undefined" && window.location && window.location.hostname) ? window.location.hostname : "localhost";
-const API_BASE = `http://${API_HOST}:8000/api/v1`;
+// Local dev serves this page on :3000 and the API on :8000. Deployed, FastAPI serves both from one origin.
+const API_ORIGIN = (typeof window !== "undefined" && window.location && window.location.port !== "3000" && /^http/.test(window.location.protocol))
+  ? window.location.origin
+  : `http://${API_HOST}:8000`;
+const API_BASE = `${API_ORIGIN}/api/v1`;
 
 // Application State
 const state = {
@@ -133,7 +137,7 @@ async function checkBackendHealth() {
   const text = document.getElementById("backend-status-text");
 
   try {
-    const res = await fetch(`http://${API_HOST}:8000/health`, { method: "GET" });
+    const res = await fetch(`${API_ORIGIN}/health`, { method: "GET" });
     if (res.ok) {
       state.isBackendConnected = true;
       if (pill) pill.className = "flex items-center space-x-2 px-3 py-1.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-xs";
@@ -352,7 +356,6 @@ function authHeaders(extra) {
   return Object.assign({ "X-Dev-User": user }, extra || {});
 }
 
-const API_ORIGIN = `http://${API_HOST}:8000`;
 let resumeChatAfterSwiggyConnect = false;
 
 window.addEventListener("message", (event) => {

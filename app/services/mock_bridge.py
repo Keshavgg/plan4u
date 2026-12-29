@@ -9,12 +9,15 @@ import os
 import re
 import urllib.parse
 import urllib.request
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 BASE = os.getenv("TRIPORA_API_URL", "http://localhost:8787").rstrip("/")
 TOKEN = os.getenv("TRIPORA_APP_TOKEN", "")
 TIMEOUT = 15
+# Demo deployments without a supplier: SAMPLE_DATA=1 returns made-up results that are labelled as samples.
+SAMPLE_DATA = os.getenv("SAMPLE_DATA", "") == "1"
 
 # name -> (IATA, lat, lng)
 CITIES: Dict[str, tuple] = {
@@ -74,6 +77,8 @@ def flights(origin: str, destination: str, depart: str, ret: Optional[str], adul
     params = {"from": o[0], "to": d[0], "date": depart, "adults": max(1, adults), "limit": 12}
     if ret:
         params["returnDate"] = ret
+    if SAMPLE_DATA:
+        return _sample_flights(o[0], d[0], depart, max(1, adults))
     body = _get("/v1/flights/search", params)
     out: List[Dict[str, Any]] = []
     for off in (body or {}).get("offers", []):
@@ -101,10 +106,51 @@ def flights(origin: str, destination: str, depart: str, ret: Optional[str], adul
     return out
 
 
+
+def _sample_flights(o: str, d: str, depart: str, adults: int) -> List[Dict[str, Any]]:
+    out = []
+    for i, (dep, arr, mins, stops, fare) in enumerate([
+        ("06:15", "08:25", 130, 0, 4200), ("13:40", "15:55", 135, 0, 5100), ("18:05", "22:20", 255, 1, 3600)], 1):
+        name, dep_at, arr_at = f"Sample Airline {i} (demo data)", f"{depart}T{dep}:00", f"{depart}T{arr}:00"
+        out.append({
+            "id": f"sample_flight_{i}", "provider": "mock", "airline_name": name, "airline_code": "XX", "is_lcc": True,
+            "is_refundable": i == 2, "origin": o, "destination": d, "departure_time": dep_at, "arrival_time": arr_at,
+            "total_duration": _dur(mins), "stops": stops,
+            "segments": [{"airline_code": "XX", "airline_name": name, "flight_number": f"XX-10{i}", "origin": o, "destination": d,
+                          "departure_time": dep_at, "arrival_time": arr_at, "duration": _dur(mins)}],
+            "base_fare": fare * 0.85 * adults, "taxes_and_surcharges": fare * 0.15 * adults,
+            "published_fare": float(fare * adults), "checkin_baggage": "15 Kg",
+        })
+    return out
+
+
+def _sample_hotels(city: str, c: tuple, check_in: str, check_out: str, rooms: int) -> List[Dict[str, Any]]:
+    try:
+        nights = max(1, (date.fromisoformat(check_out) - date.fromisoformat(check_in)).days)
+    except (TypeError, ValueError):
+        nights = 1
+    out = []
+    for i, (stars, price, off) in enumerate([(3, 2200, 0.004), (4, 4500, 0.009), (5, 9000, 0.015)], 1):
+        total = float(price * nights * rooms)
+        amenities = ["Free WiFi", "Breakfast", "Swimming Pool"][:i]
+        out.append({
+            "id": f"sample_hotel_{i}", "provider": "mock", "hotel_code": f"SAMPLE{i}",
+            "name": f"Sample {stars}-Star Stay, {city.title()} (demo data)", "star_rating": stars, "review_count": 0,
+            "address": city.title(), "city": city.title(), "latitude": c[1] + off, "longitude": c[2] + off,
+            "min_price_per_night": float(price), "total_estimated_price": total,
+            "rooms": [{"room_type_name": "Standard Room", "is_refundable": True, "price_per_night": float(price),
+                       "total_fare": total, "amenities": amenities}],
+            "photo_urls": [], "amenities": amenities, "hotel_description": "Sample listing for the demo",
+        })
+    return out
+
+
 def hotels(city: str, check_in: str, check_out: str, rooms: int, adults: int) -> List[Dict[str, Any]]:
     c = city_info(city)
     if not c:
         return []
+    if SAMPLE_DATA:
+        return _sample_hotels(city, c, check_in, check_out, max(1, rooms))
     body = _get("/v1/hotels/search", {"lat": c[1], "lng": c[2], "checkIn": check_in, "checkOut": check_out, "rooms": max(1, rooms), "limit": 12})
     out: List[Dict[str, Any]] = []
     for off in (body or {}).get("offers", []):

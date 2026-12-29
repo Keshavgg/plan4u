@@ -1,6 +1,9 @@
 """Plan4U AI Backend Application Entrypoint."""
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app.api.routes import router
 from app.api.bookings import router as bookings_router
 from app.config import settings
@@ -44,7 +47,6 @@ def warm_ai_clients():
     threading.Thread(target=warm, daemon=True, name="warm-ai-clients").start()
 
 
-@app.api_route("/", methods=["GET", "HEAD"])
 @app.api_route("/health", methods=["GET", "HEAD"])
 def root():
     return {
@@ -58,6 +60,13 @@ def root():
             "panel_2_companion": "/api/v1/companion/chat",
         },
     }
+
+
+
+# Serve the web UI from the same origin as the API. Mounted last so API routes win.
+_FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+if _FRONTEND_DIR.is_dir():
+    app.mount("/", StaticFiles(directory=_FRONTEND_DIR, html=True), name="frontend")
 
 
 if __name__ == "__main__":
